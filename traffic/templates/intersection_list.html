@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Intersections{% endblock %}
+
+{% block content %}
+    <h2>Intersections</h2>
+    <p>Manage intersections and their approaches via the <a href="/admin/">Admin Interface</a>.</p>
+    {% if intersections %}
+        <ul class="intersection-list">
+            {% for intersection in intersections %}
+                <li>
+                    <a href="{{ intersection.get_absolute_url }}">{{ intersection.name }}</a>
+                    <small>({{ intersection.approaches.count }} approach{{ intersection.approaches.count|pluralize }})</small>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No intersections found. Please <a href="/admin/traffic/intersection/add/">add one via the Admin Interface</a>.</p>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% load template_tags %} {# Make sure your custom tag is loaded if needed for forms #}
+
+{% block title %}Intersection: {{ intersection.name }}{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'intersection_list' %}">« Back to Intersection List</a></p>
+    <h2>Intersection: {{ intersection.name }}</h2>
+
+    {% if approaches %}
+        <div class="approaches-container"> {# Wrapper for grid/flex layout #}
+            {% for approach in approaches %}
+                <div class="approach {% if approach.is_emergency_override %}emergency-active{% endif %}">
+                    <h4>{{ approach.name }}</h4>
+
+                    <div> <!-- State Info and Controls -->
+                        Current State: <span class="light-state-{{ approach.current_state }}">{{ approach.get_current_state_display }}</span>
+                        <div class="state-controls" style="margin-top: 8px;">
+                            Set State:
+                            {% for state_val, state_name in state_choices %}
+                                <form action="{% url 'intersection_detail' intersection.id %}" method="post">
+                                     {% csrf_token %}
+                                     <input type="hidden" name="action" value="change_state">
+                                     <input type="hidden" name="approach_id" value="{{ approach.id }}">
+                                     <input type="hidden" name="new_state" value="{{ state_val }}">
+                                     {# Disable button for current state maybe? Optional UX improvement #}
+                                     <button type="submit"
+                                             class="state-change state-{{ state_val }}"
+                                             {% if approach.current_state == state_val and not approach.is_emergency_override %}disabled title="Already {{ state_name }}"{% endif %}>
+                                         {{ state_name }}
+                                     </button>
+                                </form>
+                            {% endfor %}
+                         </div>
+                    </div>
+
+                    <div class="emergency-controls" style="margin-top: 10px;"> <!-- Emergency Controls -->
+                         {% if approach.is_emergency_override %}
+                            <form action="{% url 'intersection_detail' intersection.id %}" method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="clear_emergency">
+                                <input type="hidden" name="approach_id" value="{{ approach.id }}">
+                                <button type="submit" class="clear">Clear Emergency</button>
+                            </form>
+                        {% else %}
+                            <form action="{% url 'intersection_detail' intersection.id %}" method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="trigger_emergency">
+                                <input type="hidden" name="approach_id" value="{{ approach.id }}">
+                                <button type="submit" class="emergency">Trigger Emergency</button>
+                            </form>
+                        {% endif %}
+                    </div>
+
+                    <hr>
+
+                    <h5>Vehicles:</h5>
+                    {% with vehicles=approach.vehicles.all %}
+                        {% if vehicles %}
+                            <div class="vehicle-list">
+                                <ul>
+                                    {% for vehicle in vehicles %}
+                                        <li>{{ vehicle.get_vehicle_type_display }} <small>({{ vehicle.added_at|timesince }} ago)</small></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            <form action="{% url 'clear_vehicles' approach.id %}" method="post" style="display: inline;">
+                                 {% csrf_token %}
+                                 <button type="submit" class="clear-vehicles">Clear All Vehicles</button>
+                            </form>
+                        {% else %}
+                            <p><small>No vehicles.</small></p>
+                        {% endif %}
+                    {% endwith %}
+
+                    <div class="add-vehicle-form"> {# Add Vehicle Form #}
+                        <h5>Add Vehicles:</h5>
+                         {% comment %} Use custom tag 'get_item' if you pass forms as dict {% endcomment %}
+                         {% with form=add_vehicle_forms|get_item:approach.id %}
+                             <form action="{% url 'intersection_detail' intersection.id %}" method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="add_vehicle">
+                                <input type="hidden" name="approach_id" value="{{ approach.id }}">
+
+                                {% if form.errors %}
+                                    <ul class="form-errors">
+                                     {% for field, errors in form.errors.items %}
+                                         {% for error in errors %}
+                                            <li>{{ field|title }}: {{ error }}</li>
+                                         {% endfor %}
+                                     {% endfor %}
+                                     </ul>
+                                {% endif %}
+
+                                <div class="form-group">
+                                    {{ form.vehicle_type.label_tag }} {{ form.vehicle_type }}
+                                    {{ form.quantity.label_tag }} {{ form.quantity }}
+                                    <button type="submit">Add</button>
+                                </div>
+                             </form>
+                         {% endwith %}
+                    </div>
+
+                </div> {# End .approach #}
+            {% endfor %}
+        </div> {# End .approaches-container #}
+    {% else %}
+        <p>No approaches defined for this intersection. Please add them via the <a href="/admin/traffic/intersection/{{ intersection.id }}/change/">Admin Interface</a>.</p>
+    {% endif %}
+
+{% endblock %}
